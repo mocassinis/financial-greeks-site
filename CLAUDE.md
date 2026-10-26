@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Marketing site for "οι Financial Greeks" (Greek finance content brand). Greek-language single-page app with a handful of legal subpages. Built as a **client-only React SPA** with Vite, deployed as plain static files (`html` / `js` / `css`) on a regular Apache shared host. Originally a TanStack Start SSR app on Cloudflare Workers — that infrastructure was removed; see "Migration history" at the bottom if you need context.
+Marketing site for "οι Financial Greeks" (Greek finance content brand). Greek-language single-page app with a handful of legal subpages. Built as a **client-only React SPA** with Vite, deployed as plain static files (`html` / `js` / `css`) to GitHub Pages. Originally a TanStack Start SSR app on Cloudflare Workers — that infrastructure was removed; see "Migration history" at the bottom if you need context.
 
 ## Design source of truth: Lovable
 
@@ -58,18 +58,17 @@ block in this repo is deliberately corrected and more complete (canonical, icon 
 - `npm run lint` — ESLint (TypeScript + react-hooks + prettier).
 - `npm run format` — Prettier write across the repo.
 
-There is no test framework configured and no separate typecheck script (TS errors surface during `vite build`).
+`npm test` runs the `node:test` checks in `scripts/*.test.mjs` against `dist/` (build first). There is no separate typecheck script (TS errors surface during `vite build`).
 
 ## Deployment
 
-Static deploy to cPanel / shared hosting. After `npm run build`, upload the **contents** of `dist/` (not the folder itself) into the host's `public_html/` over FTP/SFTP. The bundle is:
+Pushing to `main` deploys: `.github/workflows/deploy.yml` runs `npm run build` + `npm test` and publishes `dist/` to **GitHub Pages** at `www.financialgreeks.gr` (custom domain set in the repo's Pages settings). GitHub Pages ignores `.htaccess`, so routing works through files:
 
-- `index.html` — SPA shell
-- `assets/*.js`, `assets/*.css` — content-hashed bundles
-- `.htaccess` — Apache rewrite rules (copied from `public/.htaccess`)
-- `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `og-image.png`
+- `index.html` — SPA shell for `/`.
+- `corporate.html`, `privacy.html`, `terms.html`, `cookies.html` — written by the `postbuild` step (`scripts/route-pages.mjs`), one per non-index route in `src/routes/`. Pages serves `/corporate` from `corporate.html` with **200**, and each copy carries the route's own `<title>`, `og:title`, `twitter:title`, canonical and `og:url` (title read from the route's `const TITLE = "…"`). A new route needs nothing extra beyond that constant — the script throws if it is missing.
+- `404.html` — copy of the shell for unknown paths; the SPA renders its own not-found UI there.
 
-**`.htaccess` is mandatory.** It rewrites every non-file path to `/index.html` so direct visits to `/privacy`, `/terms`, `/cookies`, `/corporate` actually load the app instead of 404'ing. If the host disables `.htaccess` overrides we'd have to fall back to hash routing (`/#/privacy`). The same file also sets long cache headers on hashed assets and `no-cache` on `index.html`.
+`npm test` (`node --test scripts/`) checks those files after a build.
 
 ## Architecture
 
@@ -90,7 +89,7 @@ File-based via TanStack Router in `src/routes/`. `routeTree.gen.ts` is auto-gene
 
 There's no SSR head manager. Each route component sets its own `document.title` via a small `useEffect(() => { document.title = TITLE; }, [])`. If a route needs to change description/OG tags too, add a similar effect that mutates the relevant `<meta>` element — don't try to reintroduce the TanStack Router `head()` / `<HeadContent />` API, it relies on infrastructure that was removed.
 
-**SEO caveat:** because rendering is client-only, search-engine and social-preview crawlers that don't execute JS will only see the static meta in `index.html`. Google handles JS rendering, but Facebook/Twitter/LinkedIn previews effectively use the homepage meta regardless of the URL. If per-page social previews become important, the migration to a prerender setup (one HTML file per route at build time) is the right next step.
+**SEO caveat:** rendering is client-only, so crawlers that don't execute JS see only the static `<head>` of the HTML file they were served. The per-route files from `scripts/route-pages.mjs` give each route its own title/canonical/og:url, but the description and body still come from the homepage shell — full prerendering is the next step if per-page descriptions or content-in-HTML ever matter.
 
 ### UI components
 

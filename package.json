@@ -8,8 +8,9 @@
     "dev": "vite",
     "prebuild": "node scripts/fetch-videos.mjs",
     "build": "vite build",
-    "postbuild": "cp dist/index.html dist/404.html",
+    "postbuild": "node scripts/route-pages.mjs",
     "preview": "vite preview",
+    "test": "node --test scripts/",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
