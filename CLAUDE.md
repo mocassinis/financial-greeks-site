@@ -58,7 +58,7 @@ block in this repo is deliberately corrected and more complete (canonical, icon 
 - `npm run lint` — ESLint (TypeScript + react-hooks + prettier).
 - `npm run format` — Prettier write across the repo.
 
-`npm test` runs the `node:test` checks in `scripts/*.test.mjs` against `dist/` (build first). There is no separate typecheck script (TS errors surface during `vite build`).
+`npm test` runs the `node:test` checks in `scripts/*.test.mjs` (build first: some of them read `dist/`). There is no separate typecheck script (TS errors surface during `vite build`).
 
 ## Deployment
 
@@ -124,7 +124,7 @@ The homepage shows the channel's actual latest videos by fetching the RSS feed *
 
 1. `scripts/fetch-videos.mjs` (Node script) hits `https://www.youtube.com/feeds/videos.xml?channel_id=UCEM8mimgOIJZK46kpKThl3Q`, parses up to 12 entries with regex, writes `src/lib/latest-videos.json`. CORS doesn't apply because this runs in Node, not the browser.
 2. `package.json` wires it as a `prebuild` and `predev` hook, so `npm run dev` and `npm run build` both regenerate the snapshot first.
-3. `src/routes/index.tsx` does `import latestVideos from "@/lib/latest-videos.json"` — Vite inlines the JSON into the bundle. Real `<img>` thumbnails (`i.ytimg.com/vi/<id>/hqdefault.jpg`) render in `VideoThumb`. If the script fails (network down during CI) it still writes a valid empty file and the homepage falls back to the `gradientHero` / `gradientRecent` placeholder cards.
+3. `src/routes/index.tsx` does `import latestVideos from "@/lib/latest-videos.json"` — Vite inlines the JSON into the bundle. Real `<img>` thumbnails (`i.ytimg.com/vi/<id>/hqdefault.jpg`) render in `VideoThumb`. The script retries failed requests. If the feed stays down, **CI fails the build on purpose** so the live site keeps its current videos; a local build instead writes a valid empty file and the homepage falls back to the `gradientHero` / `gradientRecent` placeholder cards.
 4. `.github/workflows/deploy.yml` has a daily cron (`"0 6 * * *"`, 06:00 UTC) on top of the push trigger, so new videos appear within 24h without anyone pushing code.
 
 `src/lib/latest-videos.json` is **gitignored** — never commit it. If you need to refresh thumbnails locally, just `npm run build` (or run the script directly: `node scripts/fetch-videos.mjs`).
